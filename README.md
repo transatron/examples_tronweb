@@ -190,11 +190,12 @@ npm run non-custodial-coupon:prod
 
 ### agentic_register
 
-**Business case:** Fully automated onboarding — programmatically register a new TransaTron account via `POST /api/v1/register`. Builds a signed TRX deposit transaction on a public TronGrid node (no API key needed), submits it with an email to TransaTron, and prints the returned credentials in `.env`-ready format.
+**Business case:** Fully automated onboarding — programmatically register a new TransaTron account via `POST /api/v1/register`. Signs a TRX deposit built on a public TronGrid node (no API key needed) and a short message, repeats the call until the deposit is confirmed, and prints the returned credentials in `.env`-ready format. See [POST Register](https://docs.transatron.io/transatron_node_api/extended_api/account_management/POST_Register).
 
 ```bash
 npm run register:stage
-npm run register:stage -- user@company.com   # override email via CLI arg
+npm run register:stage -- user@company.com          # override email via CLI arg
+npm run register:stage -- user@company.com <txid>   # continue with an earlier deposit
 npm run register:prod
 ```
 
@@ -205,14 +206,17 @@ npm run register:prod
 | **Configurable** | `REGISTRATION_DEPOSIT_ADDRESS`, `REGISTRATION_DEPOSIT_AMOUNT_TRX`, `REGISTRATION_EMAIL` (via `.env`) |
 
 **Steps:**
-1. Create a public TronGrid TronWeb instance (for building/signing) and an unauthenticated TransaTron instance (for the `/register` call)
-2. Resolve deposit address, amount, and email from env vars or defaults
-3. Build and sign a TRX transfer to the deposit address (do **not** broadcast)
-4. Call `POST /api/v1/register` with the signed transaction and email
-5. Print account details (deposit address, balances, pricing)
-6. Print credentials in `.env` format: `TRANSATRON_API_KEY_SPENDER`, `TRANSATRON_API_KEY_NON_SPENDER`, `TRANSATRON_USER_EMAIL`, `TRANSATRON_USER_PASSWORD`
+1. Resolve deposit address, amount, and email from env vars or defaults
+2. Build a TRX transfer to the deposit address, set its expiration to about 3 minutes ahead (the default of 60 seconds is too short), and sign it (do **not** broadcast)
+3. Sign the message `transatron-register:<txid>:<email>:<ts>` with the same key (`signMessageV2`)
+4. Call `POST /api/v1/register` with the signed transaction, email, `ts`, and signature
+5. Repeat steps 3–4 for the same deposit while the reply is `SUBMITTED`, `NOT_YET`, or a temporary refusal, usually for a minute or two
+6. Print account details (deposit address, balances, pricing)
+7. Print credentials in `.env` format: `TRANSATRON_API_KEY_SPENDER`, `TRANSATRON_API_KEY_NON_SPENDER`, `TRANSATRON_USER_EMAIL`, `TRANSATRON_USER_PASSWORD`
 
-**Important:** Credentials are only returned once during registration — store them immediately.
+**Important:**
+- Never sign a second deposit because a reply was lost or the script was interrupted. Run the script again with the same email and the printed txid.
+- Store the credentials immediately. Within 24 hours of the deposit being credited, the same call returns them again with a **new** password, and the previous password stops working.
 
 ---
 
