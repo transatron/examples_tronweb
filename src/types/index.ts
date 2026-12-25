@@ -17,4 +17,12 @@ export type {
   CouponGetResponse,
 } from './coupon.js';
 
-export type { AccountingConfig, OrdersResponse, RegisterResponse } from './accounting.js';
+export type {
+  AccountingConfig,
+  OrdersResponse,
+  RegisterRequest,
+  RegisterPending,
+  RegisterRefusal,
+  RegisterResponse,
+  RegisterReply,
+} from './accounting.js';
